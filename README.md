@@ -11,6 +11,25 @@ python3 -m venv .venv
 .venv/bin/python app.py        # http://localhost:5050
 ```
 
+## Save frames to a folder
+```
+.venv/bin/python downloader.py        # http://localhost:5060
+```
+Click a movie and choose how many frames to save: 1 in every 10, for example.
+Use `--folder` to save somewhere other than `movies/`.
+```
+movies/hercules-1997/movie.json       # settings and saved frame numbers
+movies/hercules-1997/thumbnail.jpg
+movies/hercules-1997/frames/000001.jpg
+```
+- **Resume:** open the movie again and press Continue, even after a restart.
+- **Get more:** choose a smaller number. Frames you already have are kept and not
+  downloaded again.
+- **If the site refuses** or shows a robot check, all downloads stop.
+
+The game looks here first (or in `MOVIES_DIR`), then among frames kept from
+earlier games, then on the website. New movies are picked up without a restart.
+
 ## Host it with Komodo
 Create a Stack with these settings, then deploy it:
 
@@ -33,10 +52,12 @@ file_paths = ["compose.yaml"]
 environment = """
 BIND = 127.0.0.1
 PORT = 5050
+MOVIES_DIR = /path/on/the/server/movies
 """
 ```
 The image is built on the server. Downloaded frames are kept in the `frames`
-volume. Redeploying ends running games.
+volume. Redeploying ends running games. Set `MOVIES_DIR` to a folder on the server
+holding what `downloader.py` saved.
 
 The game is only reachable from the server itself, so put HTTPS in front of it:
 - **Tailscale on the server:** run `tailscale funnel --bg 5050` there (see step 2

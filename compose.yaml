@@ -14,6 +14,8 @@ services:
       - "${BIND:-127.0.0.1}:${PORT:-5050}:5050"
     volumes:
       - frames:/app/data/frames
+      # Frames saved with downloader.py, as <movie id>/frames/*.jpg
+      - "${MOVIES_DIR:-./movies}:/app/movies:ro"
 
 volumes:
   frames:

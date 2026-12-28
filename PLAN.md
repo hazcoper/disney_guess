@@ -13,7 +13,8 @@ movies, and everyone races to name the movie from a single frame.
 - **HTTPS:** a proxy such as Caddy in front of Flask, or a host with built-in
   HTTPS and WebSocket support.
 - **Data:** animationscreencaps.com, through its WordPress API.
-  `data/catalog.json` holds the movies; frames are cached in `data/frames/`.
+  `data/catalog.json` holds the movies. Frames come from `movies/` (filled by
+  `downloader.py`), then the cache in `data/frames/`, then the website.
 
 ## Game flow
 1. **Join:** enter a room code, or create a room and choose its settings; pick a name and character

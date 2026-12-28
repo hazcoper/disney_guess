@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Frame downloader</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📥</text></svg>">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='downloader.css') }}">
+</head>
+<body>
+  <main class="downloader">
+    <header class="picker-head">
+      <div class="row">
+        <h2>Frame downloader <span id="summary" class="count"></span></h2>
+        <label class="inline"><input type="checkbox" id="only-saved"> Only started</label>
+      </div>
+      <p id="blocked" class="blocked" role="alert" hidden></p>
+      <div id="active" class="active"></div>
+      <input id="search" type="search" placeholder="Search by name or year" aria-label="Search movies" autocomplete="off" spellcheck="false">
+    </header>
+    <div id="movies" class="movies"></div>
+    <p id="no-movies" class="note" hidden>No movies to show.</p>
+  </main>
+
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <form id="form" autocomplete="off">
+      <h2 id="dialog-title"></h2>
+      <p id="dialog-total" class="note" role="status"></p>
+      <label class="setting">Save 1 in every
+        <span class="inline"><input type="number" id="every" min="1" step="1" required> frames</span>
+      </label>
+      <label class="setting">Image size <select id="width"></select></label>
+      <p id="estimate" class="estimate"></p>
+      <p class="note path"></p>
+      <p id="error" class="error" role="alert"></p>
+      <div class="row">
+        <button type="button" id="close">Close</button>
+        <button type="submit" id="submit" class="primary wide"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>window.CONFIG = {{ config|tojson }};</script>
+  <script src="{{ url_for('static', filename='vendor/fuse.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='downloader.js') }}"></script>
+</body>
+</html>

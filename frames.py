@@ -1,23 +1,30 @@
-"""Downloads random movie frames and keeps a small cache of them on disk."""
+"""Finds a random frame of a movie for the game.
+
+Looks in the folder filled by downloader.py first, then among frames saved from
+earlier games, and only then on the website.
+"""
 
 import io
 import logging
 import random
 import secrets
+import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image, ImageStat
 
-from random_frame import fetch, random_frame_url, resized
+from library import Blocked, LibraryError, Missing, Site, read_index
+from random_frame import resized
 
 log = logging.getLogger(__name__)
 
 WIDTH = 1280
 FRAMES_PER_MOVIE = 8  # once this many are cached, reuse them instead of downloading
 ATTEMPTS = 4
-SKIP_START = 0.04
-SKIP_END = 0.08
+SKIP_START = 0.04  # title cards
+SKIP_END = 0.08  # credits
+BLOCKED_PAUSE = 3600  # seconds to leave the website alone after it refuses
 
 
 def is_usable(image: Image.Image) -> bool:
@@ -27,8 +34,12 @@ def is_usable(image: Image.Image) -> bool:
 
 
 class FrameStore:
-    def __init__(self, folder: Path, workers: int = 3):
-        self.folder = folder
+    def __init__(self, movies: Path, cache: Path, site: Site | None = None, workers: int = 3):
+        self.movies = movies
+        self.cache = cache
+        self.site = site or Site(retry_wait=1)
+        self.indexes: dict[str, tuple[str, int]] = {}
+        self.blocked_until = 0.0
         self.pool = ThreadPoolExecutor(workers, thread_name_prefix="frames")
 
     def prepare(self, movie: dict) -> "Future[Path]":
@@ -36,23 +47,57 @@ class FrameStore:
         return self.pool.submit(self.get, movie)
 
     def get(self, movie: dict) -> Path:
-        folder = self.folder / movie["id"]
-        cached = list(folder.glob("*.jpg"))
-        if len(cached) >= FRAMES_PER_MOVIE:
-            return random.choice(cached)
-        for _ in range(ATTEMPTS):
-            try:
-                url = random_frame_url(movie["link"], SKIP_START, SKIP_END)
-                data = fetch(resized(url, WIDTH))
-                if not is_usable(Image.open(io.BytesIO(data))):
-                    continue
-            except (OSError, LookupError) as error:  # URLError is an OSError
-                log.warning("Frame download failed for %s: %s", movie["id"], error)
-                continue
-            folder.mkdir(parents=True, exist_ok=True)
-            path = folder / f"{secrets.token_hex(8)}.jpg"
-            path.write_bytes(data)
+        path = self._from_folder(movie)
+        if path:
             return path
+        cached = list((self.cache / movie["id"]).glob("*.jpg"))
+        if len(cached) < FRAMES_PER_MOVIE:
+            path = self._from_website(movie)
+            if path:
+                return path
         if cached:
             return random.choice(cached)
         raise LookupError(f"no usable frame for {movie['id']}")
+
+    def _from_folder(self, movie: dict) -> Path | None:
+        frames = {
+            int(p.stem): p
+            for p in (self.movies / movie["id"] / "frames").glob("*.jpg")
+            if p.stem.isdigit()
+        }
+        if not frames:
+            return None
+        last = max(frames)
+        middle = [p for n, p in frames.items() if last * SKIP_START <= n <= last * (1 - SKIP_END)]
+        choices = middle or list(frames.values())
+        for path in random.sample(choices, min(len(choices), 10)):
+            try:
+                with Image.open(path) as image:
+                    if is_usable(image):
+                        return path
+            except OSError as error:
+                log.warning("Can't read %s: %s", path, error)
+        return None
+
+    def _from_website(self, movie: dict) -> Path | None:
+        if time.monotonic() < self.blocked_until:
+            return None
+        try:
+            if movie["id"] not in self.indexes:
+                self.indexes[movie["id"]] = read_index(self.site, movie["link"])
+            pattern, total = self.indexes[movie["id"]]
+            for _ in range(ATTEMPTS):
+                number = random.randint(1 + int(total * SKIP_START), total - int(total * SKIP_END))
+                data = self.site.image(resized(pattern.replace("{n}", str(number)), WIDTH))
+                if is_usable(Image.open(io.BytesIO(data))):
+                    folder = self.cache / movie["id"]
+                    folder.mkdir(parents=True, exist_ok=True)
+                    path = folder / f"{secrets.token_hex(8)}.jpg"
+                    path.write_bytes(data)
+                    return path
+        except Blocked as error:
+            self.blocked_until = time.monotonic() + BLOCKED_PAUSE
+            log.warning("%s Not using the website for an hour.", error)
+        except (OSError, LibraryError, Missing) as error:
+            log.warning("No frame from the website for %s: %s", movie["id"], error)
+        return None

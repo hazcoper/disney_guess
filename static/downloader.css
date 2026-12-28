@@ -1,0 +1,22 @@
+.downloader { padding: 1.25rem; }
+.downloader .inline { white-space: nowrap; font-weight: 500; }
+input[type=checkbox] { width: auto; accent-color: var(--accent); }
+.bar { display: block; height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); transition: width .5s; }
+.bar.complete i { background: var(--good); }
+.movie .progress { display: grid; gap: .35rem; margin-top: .5rem; color: var(--muted); font-size: .82rem; }
+.movie .progress.failed { color: var(--bad); }
+.active { display: grid; gap: .5rem; }
+.active > div { display: grid; grid-template-columns: minmax(0, 14rem) 1fr auto auto; gap: .9rem; align-items: center; background: var(--panel); border-radius: var(--radius); padding: .5rem .5rem .5rem .9rem; }
+.active .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.active .numbers { color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.active button { padding: .35em .9em; }
+.blocked { margin: 0; padding: .7rem .9rem; border-radius: var(--radius); background: var(--bad); color: #300; font-weight: 600; }
+.estimate { margin: 0; font-weight: 600; }
+.path { font-size: .85rem; overflow-wrap: anywhere; }
+select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: .6em; }
+@media (max-width: 760px) {
+  .active > div { grid-template-columns: 1fr auto; }
+  .active .bar { grid-column: 1 / -1; order: 3; }
+  .active .numbers { display: none; }
+}

@@ -5,6 +5,7 @@ import argparse
 import functools
 import json
 import logging
+import os
 import threading
 import time
 from pathlib import Path
@@ -25,7 +26,10 @@ socketio = SocketIO(app, async_mode="threading")
 
 catalog = json.loads((ROOT / "data" / "catalog.json").read_text())
 movies = {m["id"]: m for m in catalog}
-frame_store = FrameStore(ROOT / "data" / "frames")
+frame_store = FrameStore(
+    movies=Path(os.environ.get("MOVIES_DIR") or ROOT / "movies"),
+    cache=ROOT / "data" / "frames",
+)
 
 seats: dict[str, tuple[Room, Player]] = {}  # by socket id
 seats_lock = threading.Lock()

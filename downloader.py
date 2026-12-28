@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""A local page for saving movie frames to a folder: python downloader.py"""
+
+import argparse
+import json
+import logging
+from pathlib import Path
+
+from flask import Flask, abort, jsonify, render_template, request, send_file
+
+from library import TYPICAL_PER_SECOND, WIDTHS, Library, LibraryError
+
+ROOT = Path(__file__).parent
+
+
+def create_app(library: Library) -> Flask:
+    app = Flask(__name__)
+
+    @app.errorhandler(LibraryError)
+    def show_error(error):
+        return jsonify(error=str(error)), 400
+
+    @app.get("/")
+    def index():
+        return render_template("downloader.html", config={
+            "widths": list(WIDTHS.items()),
+            "perSecond": TYPICAL_PER_SECOND,
+            "folder": str(library.root),
+        })
+
+    @app.get("/catalog.json")
+    def catalog():
+        return jsonify([
+            {**{k: m.info[k] for k in ("id", "title", "year", "thumb")},
+             **({"thumb": f"/thumbnail/{m.info['id']}"} if m.thumbnail.exists() else {})}
+            for m in library.movies.values()
+        ])
+
+    @app.get("/thumbnail/<movie_id>")
+    def thumbnail(movie_id):
+        path = library.movie(movie_id).thumbnail
+        return send_file(path.resolve()) if path.exists() else abort(404)
+
+    @app.get("/api/status")
+    def status():
+        return jsonify(library.status())
+
+    # These need a JSON body, which other websites can't send here.
+    @app.post("/api/movies/<movie_id>/<action>")
+    def act(movie_id, action):
+        data = request.get_json()
+        if action == "index":
+            library.index(movie_id)
+        elif action == "download":
+            library.start(movie_id, data.get("every"), data.get("width"))
+        elif action == "pause":
+            library.pause(movie_id)
+        else:
+            abort(404)
+        return jsonify(library.status())
+
+    return app
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--folder", type=Path, default=ROOT / "movies", help="where to save the movies")
+    parser.add_argument("--port", type=int, default=5060)
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    logging.getLogger("werkzeug").setLevel(logging.WARNING)
+    catalog = json.loads((ROOT / "data" / "catalog.json").read_text())
+    app = create_app(Library(args.folder.expanduser().resolve(), catalog))
+    print(f"Open http://localhost:{args.port} (saving to {args.folder})")
+    app.run(host="127.0.0.1", port=args.port, threaded=True)
