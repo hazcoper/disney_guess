@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A local page for saving movie frames to a folder: python downloader.py"""
+"""A page for saving movie frames to a folder: python downloader.py"""
 
 import argparse
 import json
@@ -77,6 +77,7 @@ def create_app(library: Library) -> Flask:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--folder", type=Path, default=ROOT / "movies", help="where to save the movies")
+    parser.add_argument("--host", default="0.0.0.0", help="use 127.0.0.1 to allow only this computer")
     parser.add_argument("--port", type=int, default=5070)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -84,4 +85,4 @@ if __name__ == "__main__":
     catalog = json.loads((ROOT / "data" / "catalog.json").read_text())
     app = create_app(Library(args.folder.expanduser().resolve(), catalog))
     print(f"Open http://localhost:{args.port} (saving to {args.folder})")
-    app.run(host="127.0.0.1", port=args.port, threaded=True)
+    app.run(host=args.host, port=args.port, threaded=True)

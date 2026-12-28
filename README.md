@@ -19,7 +19,9 @@ Click a movie and choose how many frames to save: 1 in every 10, for example. To
 download several with the same settings, tick the circle on each one. A yellow
 card has 1 to 30 frames saved, a green one more than 30.
 
-Use `--folder` to save somewhere other than `movies/`.
+Use `--folder` to save somewhere other than `movies/`. Other devices on your
+network can open the page too, at this computer's address; `--host 127.0.0.1`
+prevents that.
 ```
 movies/hercules-1997/movie.json       # settings and saved frame numbers
 movies/hercules-1997/thumbnail.jpg
