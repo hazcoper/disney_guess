@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>One Frame: guess the Disney movie</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎞️</text></svg>">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div id="offline" role="status" hidden>Connection lost. Reconnecting…</div>
+
+  <main id="join" class="screen" hidden>
+    <h1>One Frame</h1>
+    <p class="lead">Name the Disney movie from a single frame, faster than your friends.</p>
+    <form id="join-form" class="panel" autocomplete="off">
+      <label for="join-name">Your name</label>
+      <input id="join-name" maxlength="16" required>
+      <fieldset>
+        <legend>Your character</legend>
+        <div id="join-characters" class="characters"></div>
+      </fieldset>
+      <label for="join-code">Room code</label>
+      <div class="row">
+        <input id="join-code" class="code-input" maxlength="4" placeholder="ABCD" autocapitalize="characters" spellcheck="false">
+        <button class="primary" type="submit">Join room</button>
+      </div>
+      <button id="create" type="button" class="wide">Create a new room</button>
+      <p id="join-error" class="error" role="alert"></p>
+    </form>
+  </main>
+
+  <main id="lobby" class="screen" hidden>
+    <aside class="panel side">
+      <div class="room-code">
+        <span>Room code</span>
+        <strong id="lobby-code"></strong>
+        <button id="copy-link" type="button">Copy invite link</button>
+      </div>
+      <h2>Players</h2>
+      <ul id="lobby-players" class="players"></ul>
+      <details>
+        <summary>Change name or character</summary>
+        <form id="profile-form" autocomplete="off">
+          <label for="profile-name">Your name</label>
+          <input id="profile-name" maxlength="16" required>
+          <div id="profile-characters" class="characters"></div>
+          <button type="submit" class="wide">Save</button>
+        </form>
+      </details>
+      <div class="rules">
+        <h2>Game settings</h2>
+        <ul id="rules"></ul>
+        <button id="edit-settings" type="button">Change settings</button>
+      </div>
+      <button id="leave" type="button" class="quiet">Leave room</button>
+    </aside>
+    <section class="picker">
+      <header class="picker-head">
+        <div class="row">
+          <h2>Pick your movies <span id="pick-count" class="count"></span></h2>
+          <button id="solo" type="button">Play alone</button>
+          <button id="ready" type="button" class="primary">I'm ready</button>
+        </div>
+        <p id="lobby-note" class="note" role="status"></p>
+        <div id="chosen" class="chosen"></div>
+        <input id="pick-search" type="search" placeholder="Search by name or year" aria-label="Search movies" autocomplete="off" spellcheck="false">
+      </header>
+      <div id="movies" class="movies"></div>
+      <p id="no-movies" class="note" hidden>No movies match that search.</p>
+    </section>
+  </main>
+
+  <main id="loading" class="screen" hidden>
+    <header class="loading-head">
+      <div>
+        <h1>Loading the reel</h1>
+        <p id="loading-text" class="note" role="status"></p>
+      </div>
+      <button type="button" class="mute quiet"></button>
+    </header>
+    <div id="reel" class="reel" aria-hidden="true"></div>
+    <div class="snack">
+      <canvas id="minigame" aria-label="Mini game: catch the popcorn"></canvas>
+      <p class="snack-score"><strong id="snack-score">0</strong> caught <span id="snack-best"></span></p>
+    </div>
+    <p class="note">Catch the popcorn, dodge the burnt bits. Move with your mouse, finger or arrow keys. Just for fun, it doesn't affect your score.</p>
+  </main>
+
+  <main id="game" class="screen" hidden>
+    <header class="game-head">
+      <span id="round-label"></span>
+      <div class="timer" aria-hidden="true"><div id="timer-bar"></div></div>
+      <span id="clock" class="clock"></span>
+      <button type="button" class="mute quiet"></button>
+    </header>
+    <div class="stage">
+      <img id="frame" alt="A frame from the mystery movie" hidden>
+      <div id="curtain" class="curtain" role="status"></div>
+      <ul id="game-players" class="players corner"></ul>
+    </div>
+    <div class="guess">
+      <ul id="options" class="options" role="listbox" hidden></ul>
+      <input id="guess-input" placeholder="Type a movie name" aria-label="Your guess" role="combobox" aria-expanded="false" aria-controls="options" autocomplete="off" spellcheck="false" disabled>
+      <p id="feedback" role="status"></p>
+    </div>
+  </main>
+
+  <main id="results" class="screen" hidden>
+    <h1>Final scores</h1>
+    <p id="results-note" class="note"></p>
+    <ol id="ranking" class="ranking"></ol>
+    <div class="row centre">
+      <button id="again" type="button" class="primary">Play again</button>
+      <button id="results-leave" type="button">Leave room</button>
+    </div>
+    <p id="results-wait" class="note">The host can start another game.</p>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form id="settings-form" autocomplete="off">
+      <h2 id="settings-title">Game settings</h2>
+      <fieldset>
+        <legend>Movies each player picks</legend>
+        <div class="row">
+          <label class="inline">At least <input type="number" name="minPicks" required></label>
+          <label class="inline">At most <input type="number" name="maxPicks" required></label>
+        </div>
+      </fieldset>
+      <label class="setting">Seconds per round <input type="number" name="roundSeconds" required></label>
+      <label class="setting">Number of rounds <input type="number" name="rounds" required></label>
+      <p class="note">The game is shorter if players pick fewer different movies than this.</p>
+      <p id="settings-error" class="error" role="alert"></p>
+      <div class="row">
+        <button id="settings-cancel" type="button">Cancel</button>
+        <button id="settings-save" type="submit" class="primary wide"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="flash" aria-hidden="true"></div>
+  <canvas id="fireworks" aria-hidden="true" hidden></canvas>
+
+  <script>window.CONFIG = {{ config|tojson }};</script>
+  <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/fuse.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='effects.js') }}"></script>
+  <script src="{{ url_for('static', filename='minigame.js') }}"></script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
