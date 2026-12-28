@@ -12,7 +12,7 @@ COPY static static
 COPY templates templates
 
 # The app only writes to the frame cache.
-RUN useradd --system --uid 10001 app && mkdir data/frames && chown app data/frames
+RUN useradd --system --create-home --uid 10001 app && mkdir data/frames && chown app data/frames
 USER app
 
 EXPOSE 5050
