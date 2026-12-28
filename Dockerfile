@@ -2,6 +2,9 @@ FROM python:3.12-slim
 
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1
+# The HTTPS proxy reaches us through Docker's network, not from 127.0.0.1. Without
+# this its headers are ignored, and live connections over HTTPS are refused.
+ENV FORWARDED_ALLOW_IPS=*
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
