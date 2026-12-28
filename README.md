@@ -15,14 +15,17 @@ python3 -m venv .venv
 ```
 .venv/bin/python downloader.py        # http://localhost:5070
 ```
-Click a movie and choose how many frames to save: 1 in every 10, for example.
+Click a movie and choose how many frames to save: 1 in every 10, for example. To
+download several with the same settings, tick the circle on each one. A yellow
+card has 1 to 30 frames saved, a green one more than 30.
+
 Use `--folder` to save somewhere other than `movies/`.
 ```
 movies/hercules-1997/movie.json       # settings and saved frame numbers
 movies/hercules-1997/thumbnail.jpg
 movies/hercules-1997/frames/000001.jpg
 ```
-- **Resume:** open the movie again and press Continue, even after a restart.
+- **Resume:** the Downloads page lists unfinished movies, even after a restart.
 - **Get more:** choose a smaller number. Frames you already have are kept and not
   downloaded again.
 - **If the site refuses** or shows a robot check, all downloads stop.

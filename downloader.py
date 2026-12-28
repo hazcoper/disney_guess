@@ -46,6 +46,18 @@ def create_app(library: Library) -> Flask:
         return jsonify(library.status())
 
     # These need a JSON body, which other websites can't send here.
+    @app.post("/api/download")
+    def download_many():
+        data = request.get_json()
+        library.start_many(data["movies"], data.get("every"), data.get("width"))
+        return jsonify(library.status())
+
+    @app.post("/api/pause")
+    def pause_all():
+        request.get_json()
+        library.pause_all()
+        return jsonify(library.status())
+
     @app.post("/api/movies/<movie_id>/<action>")
     def act(movie_id, action):
         data = request.get_json()

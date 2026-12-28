@@ -10,18 +10,48 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='downloader.css') }}">
 </head>
 <body>
-  <main class="downloader">
-    <header class="picker-head">
-      <div class="row">
-        <h2>Frame downloader <span id="summary" class="count"></span></h2>
-        <label class="inline"><input type="checkbox" id="only-saved"> Only started</label>
-      </div>
-      <p id="blocked" class="blocked" role="alert" hidden></p>
-      <div id="active" class="active"></div>
+  <header class="top">
+    <div class="row">
+      <h1>Frame downloader</h1>
+      <nav>
+        <a href="#movies">Movies</a>
+        <a href="#downloads">Downloads <span id="badge" class="badge" hidden></span></a>
+      </nav>
+      <span id="summary" class="count"></span>
+    </div>
+    <p id="blocked" class="blocked" role="alert" hidden></p>
+  </header>
+
+  <main id="page-movies" class="page" hidden>
+    <div class="tools">
       <input id="search" type="search" placeholder="Search by name or year" aria-label="Search movies" autocomplete="off" spellcheck="false">
-    </header>
+      <label class="inline"><input type="checkbox" id="only-saved"> Only started</label>
+      <button type="button" id="select-all">Select all shown</button>
+    </div>
+    <p class="note legend"><span class="key some"></span> 1 to 30 frames <span class="key plenty"></span> More than 30 frames</p>
     <div id="movies" class="movies"></div>
     <p id="no-movies" class="note" hidden>No movies to show.</p>
+    <div id="selection" class="selection" hidden>
+      <strong id="selected-count"></strong>
+      <button type="button" id="clear">Clear</button>
+      <button type="button" id="download-selected" class="primary">Download selected</button>
+    </div>
+  </main>
+
+  <main id="page-downloads" class="page" hidden>
+    <div class="row heading">
+      <h2>Downloading</h2>
+      <button type="button" id="pause-all">Pause all</button>
+    </div>
+    <div id="active" class="list"></div>
+    <p id="no-active" class="note">Nothing is downloading. Choose movies on the <a href="#movies">Movies</a> page.</p>
+    <section id="unfinished-section" hidden>
+      <div class="row heading">
+        <h2>Unfinished</h2>
+        <button type="button" id="continue-all">Continue all</button>
+      </div>
+      <div id="unfinished" class="list"></div>
+    </section>
   </main>
 
   <dialog id="dialog" aria-labelledby="dialog-title">

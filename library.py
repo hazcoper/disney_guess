@@ -226,6 +226,28 @@ class Library:
             self.queue.append(movie_id)
             self.wake.notify()
 
+    def start_many(self, movie_ids: list[str], every: int | None = None, width: int | None = None) -> None:
+        """Queue several movies, leaving out any already downloading.
+
+        Without `every` each continues with its own settings. Movies that have
+        saved frames always keep their image size.
+        """
+        with self.lock:
+            movies = [self.movie(movie_id) for movie_id in dict.fromkeys(movie_ids)]
+            for movie in movies:
+                movie_id = movie.info["id"]
+                if movie_id == self.current or movie_id in self.queue:
+                    continue
+                own_size = every is None or movie.frames
+                self.start(movie_id, movie.every if every is None else every,
+                           movie.width if own_size else width)
+
+    def pause_all(self) -> None:
+        with self.lock:
+            self.queue.clear()
+            if self.current:
+                self.stop.set()
+
     def pause(self, movie_id: str) -> None:
         with self.lock:
             if movie_id in self.queue:
@@ -237,7 +259,7 @@ class Library:
         with self.lock:
             movies = {}
             for movie_id, m in self.movies.items():
-                if not (m.total or m.every or movie_id in self.errors):
+                if not (m.total or m.every or m.frames or movie_id in self.errors):
                     continue
                 with m.lock:
                     wanted = m.wanted()
@@ -252,7 +274,7 @@ class Library:
                         else "queued" if movie_id in self.queue else "idle",
                         "error": self.errors.get(movie_id, ""),
                     }
-            return {"movies": movies, "blocked": self.blocked}
+            return {"movies": movies, "queue": list(self.queue), "blocked": self.blocked}
 
     # --- downloading -----------------------------------------------------
 

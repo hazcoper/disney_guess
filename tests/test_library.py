@@ -123,3 +123,27 @@ def test_bad_requests(tmp_path):
     for args in (("nope", 1, 1280), ("film-2000", 0, 1280), ("film-2000", 1.5, 1280), ("film-2000", 1, 99)):
         with pytest.raises(LibraryError):
             lib.start(*args)
+
+
+def test_many_at_once(tmp_path):
+    fake = FakeSite(50, delay=0.005)
+    catalog = [{**INFO, "id": f"film-{n}"} for n in range(4)]
+    lib = Library(tmp_path, catalog, Site(fake, per_second=5000, retry_wait=0))
+    lib.start("film-0", 25, 1920)
+    finish(lib)
+    lib.start_many(["film-0", "film-1", "film-2", "film-1"], 10, 1280)
+    lib.start_many(["film-1", "film-2"], 1, 1280)  # already on their way: unchanged
+    movies = finish(lib)["movies"]
+    assert {i: (m["every"], m["width"], m["saved"]) for i, m in movies.items()} == {
+        "film-0": (10, 1920, 6), "film-1": (10, 1280, 5), "film-2": (10, 1280, 5)}
+    with pytest.raises(LibraryError):
+        lib.start_many(["film-3", "nope"], 10, 1280)
+    assert not lib.queue and not lib.current  # all or nothing
+
+    lib.start_many(["film-1", "film-2"], 1, 1280)
+    lib.pause_all()
+    assert not finish(lib)["queue"]
+    lib = Library(tmp_path, catalog, Site(fake, per_second=5000, retry_wait=0))  # restarted
+    lib.start_many(["film-1", "film-2"])  # continue with their own settings
+    movies = finish(lib)["movies"]
+    assert movies["film-1"]["saved"] == movies["film-2"]["saved"] == 50
