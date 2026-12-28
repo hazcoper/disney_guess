@@ -13,7 +13,7 @@ python3 -m venv .venv
 
 ## Save frames to a folder
 ```
-.venv/bin/python downloader.py        # http://localhost:5060
+.venv/bin/python downloader.py        # http://localhost:5070
 ```
 Click a movie and choose how many frames to save: 1 in every 10, for example.
 Use `--folder` to save somewhere other than `movies/`.

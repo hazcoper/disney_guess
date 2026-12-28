@@ -65,7 +65,7 @@ def create_app(library: Library) -> Flask:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--folder", type=Path, default=ROOT / "movies", help="where to save the movies")
-    parser.add_argument("--port", type=int, default=5060)
+    parser.add_argument("--port", type=int, default=5070)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
