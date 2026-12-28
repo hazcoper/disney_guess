@@ -7,6 +7,7 @@ services:
     pull_policy: build
     restart: unless-stopped
     init: true
+    mem_limit: 512m
     ports:
       # Only reachable from the host itself, where Tailscale or a reverse proxy
       # adds HTTPS. Set BIND=0.0.0.0 to open it to your local network.
