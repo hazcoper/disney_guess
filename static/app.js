@@ -152,6 +152,17 @@ const cards = new Map();
 const profileCharacter = characterPicker($("profile-characters"));
 let picks = [];
 let lobbyError = "";
+let local = null; // ids of movies with saved frames, once loaded
+
+const available = (id) => !state?.localOnly || !local || local.has(id);
+
+/** Which movies have saved frames can change while the game is running. */
+async function loadLocal() {
+  const response = await fetch("/local.json");
+  local = new Set(await response.json());
+  filterCards();
+  if (state?.phase === "lobby") renderLobby();
+}
 
 function buildCards() {
   for (const movie of movies) {
@@ -170,9 +181,12 @@ function buildCards() {
 
 function filterCards() {
   const query = $("pick-search").value.trim();
-  const found = query ? fuse.search(query).map((r) => r.item) : movies;
+  const all = query ? fuse.search(query).map((r) => r.item) : movies;
+  const found = all.filter((m) => available(m.id));
   $("movies").replaceChildren(...found.map((m) => cards.get(m.id)));
   $("no-movies").hidden = found.length > 0;
+  $("no-movies").textContent = !all.length ? "No movies match that search."
+    : query ? "No local movies match that search." : "No movies have saved frames yet.";
 }
 $("pick-search").addEventListener("input", filterCards);
 
@@ -194,11 +208,11 @@ async function lobbyAction(name, data) {
 
 function renderPicks() {
   const { minPicks, maxPicks } = state.settings;
-  const fits = picks.length >= minPicks && picks.length <= maxPicks;
+  const fits = picks.length >= minPicks && picks.length <= maxPicks && picks.every(available);
   $("pick-count").textContent = `${picks.length} of ${maxPicks}`;
   $("chosen").replaceChildren(...picks.map((id) => {
     const { title } = byId.get(id);
-    const chip = el("button", { type: "button", textContent: `${title} ✕`, disabled: state.you.ready, "aria-label": `Remove ${title}` });
+    const chip = el("button", { type: "button", className: available(id) ? "" : "unavailable", textContent: `${title} ✕`, disabled: state.you.ready, "aria-label": `Remove ${title}` });
     chip.addEventListener("click", () => togglePick(id));
     return chip;
   }));
@@ -216,6 +230,8 @@ const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function lobbyHint() {
   const { minPicks, maxPicks } = state.settings;
+  const gone = picks.filter((id) => !available(id)).length;
+  if (gone) return `Remove ${count(gone, "movie")} without saved frames to get ready.`;
   if (picks.length > maxPicks) return `Remove ${count(picks.length - maxPicks, "movie")} to get ready.`;
   if (picks.length < minPicks) return `Pick at least ${count(minPicks - picks.length, "more movie")} to get ready.`;
   const here = state.players.filter((p) => p.connected);
@@ -243,6 +259,11 @@ function renderLobby() {
     `Up to ${count(rounds, "round")}`,
   ].map((text) => el("li", { textContent: text })));
   $("edit-settings").hidden = !isHost;
+  $("local-only").checked = state.localOnly;
+  $("local-only").disabled = !isHost;
+  $("local-note").textContent = state.localOnly
+    ? `${local ? count(local.size, "movie") : "Movies"} with saved frames.`
+    : "Other movies come from the website, and are skipped if it doesn't respond.";
   $("solo").hidden = state.players.filter((p) => p.connected).length > 1;
   $("ready").hidden = !$("solo").hidden;
   $("ready").textContent = me.ready ? "Change picks" : "I'm ready";
@@ -257,6 +278,7 @@ function playerRow(p, status, good) {
     el("span", { className: "status", textContent: status }));
 }
 
+$("local-only").addEventListener("change", (e) => lobbyAction("local_only", { localOnly: e.target.checked }));
 $("edit-settings").addEventListener("click", () =>
   openSettings("Save", state.settings, (settings) => send("settings", settings)));
 $("ready").addEventListener("click", () => lobbyAction("ready", { ready: !state.you.ready }));
@@ -566,8 +588,11 @@ socket.on("state", (next) => {
     picks = next.you.picks;
     lobbyError = "";
   }
+  const localChanged = next.phase === "lobby"
+    && (state?.phase !== "lobby" || state.localOnly !== next.localOnly);
   state = next;
   render();
+  if (localChanged) loadLocal();
 });
 
 fetch("/catalog.json").then((r) => r.json()).then((list) => {

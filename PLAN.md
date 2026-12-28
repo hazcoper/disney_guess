@@ -58,6 +58,8 @@ movies, and everyone races to name the movie from a single frame.
   images are rejected.
 - **Disconnects:** refreshing puts you back in your seat, and the game doesn't
   wait for people who left.
+- **Local movies only** (host, in the lobby) limits picks to movies with saved
+  frames and never uses the website. It starts on if `movies/` has any.
 - **Own picks** give a small edge; accepted, since everyone gets it.
 
 ## Build order

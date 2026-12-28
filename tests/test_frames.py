@@ -74,3 +74,16 @@ def test_leaves_website_alone_when_refused(tmp_path):
     assert len(web.asked) == 1
     save(tmp_path, 5)  # frames added while running are picked up
     assert store.get(MOVIE).name == "000005.jpg"
+
+
+def test_local_only_never_uses_website(tmp_path):
+    web = Web()
+    store = make(tmp_path, web)
+    assert not store.is_local("film-2000")
+    with pytest.raises(LookupError):
+        store.get(MOVIE, local_only=True)
+    cache = tmp_path / "cache" / "film-2000"
+    cache.mkdir(parents=True)
+    (cache / "a.jpg").write_bytes(jpeg())
+    assert store.is_local("film-2000") and store.get(MOVIE, local_only=True).name == "a.jpg"
+    assert not web.asked

@@ -42,7 +42,20 @@ def broadcast(room: Room) -> None:
         socketio.emit("state", room.state_for(player), to=sid)
 
 
-rooms = Rooms(lambda code: Room(code, movies, frame_store.prepare, broadcast))
+def local_movies() -> list[str]:
+    return [movie_id for movie_id in movies if frame_store.is_local(movie_id)]
+
+
+def make_room(code: str) -> Room:
+    return Room(
+        code, movies, frame_store.prepare, broadcast,
+        is_local=frame_store.is_local,
+        # Start with local movies if the downloader's folder has any.
+        local_only=any(frame_store.movies.glob("*/frames/*.jpg")),
+    )
+
+
+rooms = Rooms(make_room)
 
 
 # --- pages ---------------------------------------------------------------
@@ -56,6 +69,14 @@ def index():
 @app.get("/catalog.json")
 def catalog_json():
     return jsonify([{k: m[k] for k in ("id", "title", "year", "thumb")} for m in catalog])
+
+
+@app.get("/local.json")
+def local_json():
+    """Movies with saved frames. Changes as movies are added, so never cached."""
+    response = jsonify(local_movies())
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/frame/<code>/<token>")
@@ -165,6 +186,12 @@ def on_ready(data):
 def on_settings(data):
     room, player = seated()
     room.change_settings(player, clean_settings(data))
+
+
+@event("local_only")
+def on_local_only(data):
+    room, player = seated()
+    room.set_local_only(player, bool(data.get("localOnly")))
 
 
 @event("start_solo")

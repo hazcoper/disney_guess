@@ -52,6 +52,8 @@
       <div class="rules">
         <h2>Game settings</h2>
         <ul id="rules"></ul>
+        <label class="switch"><input id="local-only" type="checkbox" role="switch"> Local movies only</label>
+        <p id="local-note" class="note small"></p>
         <button id="edit-settings" type="button">Change settings</button>
       </div>
       <button id="leave" type="button" class="quiet">Leave room</button>
@@ -68,7 +70,7 @@
         <input id="pick-search" type="search" placeholder="Search by name or year" aria-label="Search movies" autocomplete="off" spellcheck="false">
       </header>
       <div id="movies" class="movies"></div>
-      <p id="no-movies" class="note" hidden>No movies match that search.</p>
+      <p id="no-movies" class="note" hidden></p>
     </section>
   </main>
 

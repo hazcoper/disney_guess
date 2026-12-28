@@ -42,16 +42,21 @@ class FrameStore:
         self.blocked_until = 0.0
         self.pool = ThreadPoolExecutor(workers, thread_name_prefix="frames")
 
-    def prepare(self, movie: dict) -> "Future[Path]":
+    def prepare(self, movie: dict, local_only: bool = False) -> "Future[Path]":
         """Get a random frame of the movie in the background."""
-        return self.pool.submit(self.get, movie)
+        return self.pool.submit(self.get, movie, local_only)
 
-    def get(self, movie: dict) -> Path:
+    def is_local(self, movie_id: str) -> bool:
+        """Whether a frame of this movie is saved here."""
+        folders = (self.movies / movie_id / "frames", self.cache / movie_id)
+        return any(next(folder.glob("*.jpg"), None) for folder in folders)
+
+    def get(self, movie: dict, local_only: bool = False) -> Path:
         path = self._from_folder(movie)
         if path:
             return path
         cached = list((self.cache / movie["id"]).glob("*.jpg"))
-        if len(cached) < FRAMES_PER_MOVIE:
+        if len(cached) < FRAMES_PER_MOVIE and not local_only:
             path = self._from_website(movie)
             if path:
                 return path

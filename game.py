@@ -103,9 +103,11 @@ class Room:
         self,
         code: str,
         movies: dict[str, dict],
-        prepare_frame: Callable[[dict], "Future[Path]"],
+        prepare_frame: Callable[[dict, bool], "Future[Path]"],
         on_change: Callable[["Room"], None] = lambda room: None,
         timing: Timing | None = None,
+        is_local: Callable[[str], bool] = lambda movie_id: True,
+        local_only: bool = False,
     ):
         self.code = code
         self.movies = movies
@@ -116,6 +118,8 @@ class Room:
         self.players: dict[str, Player] = {}  # by token, in joining order
         self.phase = "lobby"
         self.settings = clean_settings({})
+        self.is_local = is_local
+        self.local_only = local_only  # only movies with saved frames; never use the website
         self.message = ""
         self.last_active = time.monotonic()
         self._clear_round()
@@ -215,6 +219,8 @@ class Room:
             # Removing is always fine: the host may have lowered the maximum.
             if len(picks) > most and len(picks) >= len(player.picks):
                 raise GameError(f"You can pick up to {most} movies")
+            if self.local_only and any(m not in player.picks and not self.is_local(m) for m in picks):
+                raise GameError("That movie has no saved frames")
             player.picks = picks
             self._changed()
 
@@ -228,9 +234,17 @@ class Room:
             self._changed()
 
     def _picks_fit(self, player: Player) -> bool:
-        return self.settings["minPicks"] <= len(player.picks) <= self.settings["maxPicks"]
+        return (
+            self.settings["minPicks"] <= len(player.picks) <= self.settings["maxPicks"]
+            and self._picks_available(player)
+        )
+
+    def _picks_available(self, player: Player) -> bool:
+        return not self.local_only or all(self.is_local(m) for m in player.picks)
 
     def _require_enough_picks(self, player: Player) -> None:
+        if not self._picks_available(player):
+            raise GameError("Remove the movies without saved frames first")
         if not self._picks_fit(player):
             low, high = self.settings["minPicks"], self.settings["maxPicks"]
             wanted = str(low) if low == high else f"{low} to {high}"
@@ -241,9 +255,19 @@ class Room:
         with self.lock:
             self.settings = settings
             self.timing.round = settings["roundSeconds"]
-            for p in self.players.values():
-                p.ready = p.ready and self._picks_fit(p)
-            self._changed()
+            self._recheck_ready()
+
+    def set_local_only(self, player: Player, local_only: bool) -> None:
+        with self.lock:
+            self._require_lobby()
+            self._require_host(player)
+            self.local_only = bool(local_only)
+            self._recheck_ready()
+
+    def _recheck_ready(self) -> None:
+        for p in self.players.values():
+            p.ready = p.ready and self._picks_fit(p)
+        self._changed()
 
     def change_settings(self, player: Player, settings: dict[str, int]) -> None:
         with self.lock:
@@ -311,7 +335,7 @@ class Room:
                     self.loaded += 1
                     self._changed()
 
-        futures = [(m, self.prepare_frame(self.movies[m])) for m in rounds]
+        futures = [(m, self.prepare_frame(self.movies[m], self.local_only)) for m in rounds]
         for _, future in futures:
             future.add_done_callback(one_done)
         wait_for_all([f for _, f in futures], timeout=self.timing.frame_wait)
@@ -415,6 +439,7 @@ class Room:
                 "message": self.message,
                 "settings": {**self.settings, "roundSeconds": self.timing.round},
                 "cooldown": self.timing.cooldown,
+                "localOnly": self.local_only,
                 "number": self.number,
                 "total": self.total,
                 "frame": self.frame_token,

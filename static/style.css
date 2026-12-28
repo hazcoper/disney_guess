@@ -127,6 +127,15 @@ details form { margin-top: .75rem; }
 .options .year { color: var(--muted); }
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 
+.small { font-size: .85rem; }
+.switch { display: flex; align-items: center; gap: .6rem; cursor: pointer; }
+.switch input { appearance: none; width: 40px; height: 24px; flex: none; margin: 0; padding: 0; border-radius: 12px; background: var(--raised); position: relative; cursor: inherit; transition: background .2s; }
+.switch input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: transform .2s; }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch:has(input:disabled) { cursor: default; }
+.chosen .unavailable { border-color: var(--bad); color: var(--bad); }
+
 /* Settings dialog */
 dialog { width: min(420px, calc(100vw - 2rem)); padding: 1.5rem; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--text); }
 dialog::backdrop { background: #0a0918cc; }

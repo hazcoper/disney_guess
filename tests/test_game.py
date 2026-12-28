@@ -15,7 +15,7 @@ FAST = dict(round=0.6, grace=0.05, preload=0.1, countdown=0.02, reveal=0.05, coo
             min_loading=0.02, start_pause=0.01)
 
 
-def frame_ok(movie):
+def frame_ok(movie, local_only=False):
     future = Future()
     future.set_result(Path(movie["id"]))
     return future
@@ -105,6 +105,30 @@ def test_changing_settings():
         room.set_ready(bob, True)
 
 
+def test_local_only():
+    asked = []
+    def prepare(movie, local_only):
+        asked.append((movie["id"], local_only))
+        return frame_ok(movie)
+    room = Room("ABCD", MOVIES, prepare, timing=Timing(**FAST), is_local=lambda m: m in ("m1", "m2"))
+    ann, bob = room.join("Ann", ""), room.join("Bob", "")
+    room.set_picks(ann, ["m1", "m5"])
+    room.set_ready(ann, True)
+    with pytest.raises(GameError):
+        room.set_local_only(bob, True)
+    room.set_local_only(ann, True)
+    assert not ann.ready and ann.picks == ["m1", "m5"]
+    for action in (lambda: room.set_ready(ann, True), lambda: room.set_picks(bob, ["m6"])):
+        with pytest.raises(GameError):
+            action()
+    room.set_picks(ann, ["m1"])
+    room.set_picks(bob, ["m2"])
+    room.set_ready(ann, True)
+    room.set_ready(bob, True)
+    wait_for(room, "finished", 5)
+    assert sorted(asked) == [("m1", True), ("m2", True)]
+
+
 def test_picks_and_answer_stay_secret():
     room = make_room()
     ann, bob = two_ready(room)
@@ -159,7 +183,7 @@ def test_round_times_out_and_leaver_is_not_waited_for():
 
 def test_all_frames_load_before_round_one():
     futures = {}
-    def prepare(movie):
+    def prepare(movie, local_only):
         return futures.setdefault(movie["id"], Future())
     room = make_room(prepare)
     ann, _ = two_ready(room, ("m1", "m2"), ("m3",))
@@ -178,7 +202,7 @@ def test_all_frames_load_before_round_one():
 
 
 def test_failed_frame_skips_round():
-    def prepare(movie):
+    def prepare(movie, local_only):
         future = Future()
         future.set_exception(LookupError("no frame"))
         return future
