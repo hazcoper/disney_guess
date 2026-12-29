@@ -65,12 +65,26 @@ volume. Redeploying ends running games. Set `MOVIES_DIR` to a folder on the serv
 holding what `downloader.py` saved.
 
 The game is only reachable from the server itself, so put HTTPS in front of it:
+- **Its own Tailscale address:** see below.
 - **Tailscale on the server:** run `tailscale funnel --bg 5050` there (see step 2
-  below).
+  below). This uses the server's own address.
 - **A reverse proxy:** point it at port 5050 with WebSockets enabled. If the proxy
   runs on another machine, set `BIND = 0.0.0.0`.
 
 Use either Komodo or the Mac install below, not both: they share port 5050.
+
+### Its own address
+The stack can join your Tailscale network as a separate device, which gives the
+game an address like `https://disney-guess.your-network.ts.net`. Friends don't
+need Tailscale.
+1. Add `COMPOSE_PROFILES = tailscale` to the stack's environment and deploy it.
+   To use another name, set `TS_HOSTNAME` too.
+2. Open the login link in the log of the `tailscale` container, and approve the
+   device.
+3. In the Tailscale admin page, turn off key expiry for the device. Otherwise the
+   address stops working when its login runs out.
+
+The login is kept in the `tailscale` volume, so redeploying doesn't ask again.
 
 ## Host it on a Mac without Docker
 1. Get the code and start it in the background. It restarts by itself after a
@@ -96,7 +110,7 @@ Use either Komodo or the Mac install below, not both: they share port 5050.
 |---|---|
 | Update | `git pull && ./deploy/install_mac.sh` (ends running games) |
 | See the log | `tail -f ~/Library/Logs/disney-guess.log` |
-| Take it offline | `tailscale funnel reset` (clears all Funnel settings) |
+| Take it offline | `tailscale funnel --https=443 off` |
 | Stop the server | `launchctl bootout gui/$UID/disney-guess` |
 
 If `tailscale` isn't found, use

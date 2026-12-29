@@ -17,5 +17,41 @@ services:
       # Frames saved with downloader.py, as <movie id>/frames/*.jpg
       - "${MOVIES_DIR:-./movies}:/app/movies:ro"
 
+  # Optional: gives the game its own public https address through Tailscale.
+  # Turn it on with COMPOSE_PROFILES=tailscale; see "Its own address" in README.md.
+  tailscale:
+    image: tailscale/tailscale:stable
+    profiles: [tailscale]
+    restart: unless-stopped
+    mem_limit: 256m
+    # Shares the game's network, so the game is at 127.0.0.1:5050 here.
+    network_mode: service:game
+    environment:
+      TS_HOSTNAME: "${TS_HOSTNAME:-disney-guess}"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_AUTH_ONCE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      # Its Tailscale login. Without it, it would come back as a new device.
+      - tailscale:/var/lib/tailscale
+    configs:
+      - source: tailscale-serve
+        target: /config/serve.json
+
+configs:
+  tailscale-serve:
+    # Tailscale fills in TS_CERT_DOMAIN with the address it was given.
+    content: |
+      {
+        "TCP": {"443": {"HTTPS": true}},
+        "Web": {
+          "$${TS_CERT_DOMAIN}:443": {
+            "Handlers": {"/": {"Proxy": "http://127.0.0.1:5050"}}
+          }
+        },
+        "AllowFunnel": {"$${TS_CERT_DOMAIN}:443": true}
+      }
+
 volumes:
   frames:
+  tailscale:
