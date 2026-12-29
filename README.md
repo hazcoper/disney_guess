@@ -82,10 +82,19 @@ Use either Komodo or the Mac install below, not both: they share port 5050.
 The stack can join your Tailscale network as a separate device, which gives the
 game an address like `https://disney-guess.your-network.ts.net`. Friends don't
 need Tailscale.
-1. Add `COMPOSE_PROFILES = tailscale` to the stack's environment and deploy it.
-   To use another name, set `TS_HOSTNAME` too.
-2. Open the login link in the log of the `tailscale` container, and approve the
-   device.
+1. Sign in once, on the server. This waits until you open the link it prints and
+   approve the device:
+   ```
+   docker run -d --name ts-login -v disney-guess_tailscale:/var/lib/tailscale \
+     --entrypoint tailscaled tailscale/tailscale:stable \
+     --tun=userspace-networking --statedir=/var/lib/tailscale
+   docker exec -it ts-login tailscale up --hostname=disney-guess
+   docker rm -f ts-login
+   ```
+   Do this before step 2: the stack's own container only waits a minute, then
+   starts over with a new link.
+2. Add `COMPOSE_PROFILES = tailscale` to the stack's environment and deploy it.
+   To use another name, set `TS_HOSTNAME` too, and use it in step 1.
 3. In the Tailscale admin page, turn off key expiry for the device. Otherwise the
    address stops working when its login runs out.
 
