@@ -31,14 +31,14 @@ def fetch_posts() -> list[dict]:
         page += 1
 
 
-def build(posts: list[dict]) -> list[dict]:
+def build(posts: list[dict], report=print) -> list[dict]:
     """Turn posts into movies, merging HD and 4K versions (4K wins)."""
     movies: dict[str, dict] = {}
     for post in posts:
         raw = html.unescape(post["title"]["rendered"])
         year = re.search(r"\((\d{4})\)", raw)
         if not year:
-            print(f"Skipped, no year: {raw}")
+            report(f"Skipped, no year: {raw}")
             continue
         movie_id = f"{normalize(raw).replace(' ', '-')}-{year[1]}"
         is_4k = "[4k]" in raw.lower()

@@ -19,6 +19,11 @@ Click a movie and choose how many frames to save: 1 in every 10, for example. To
 download several with the same settings, tick the circle on each one. A yellow
 card has 1 to 30 frames saved, a green one more than 30.
 
+The list holds the Disney movies. For any other movie on animationscreencaps.com
+(DreamWorks, Ghibli, Illumination…), type its name and press Enter or **Search
+website**. Once you download one, it stays in the downloader's list and the game
+offers it too, from its `movie.json`.
+
 Use `--folder` to save somewhere other than `movies/`. Other devices on your
 network can open the page too, at this computer's address; `--host 127.0.0.1`
 prevents that.

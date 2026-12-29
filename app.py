@@ -15,6 +15,8 @@ from flask_socketio import SocketIO
 
 from frames import FrameStore
 from game import CHARACTERS, SETTINGS, GameError, Player, Room, Rooms, clean_settings
+from library import saved_movies
+from random_frame import normalize
 
 ROOT = Path(__file__).parent
 LEAVE_GRACE = 5  # seconds a refreshing player has before the game stops waiting for them
@@ -42,8 +44,15 @@ def broadcast(room: Room) -> None:
         socketio.emit("state", room.state_for(player), to=sid)
 
 
+def add_downloaded_movies() -> None:
+    """Movies the downloader found by searching the site aren't in the catalog: add them."""
+    for info in saved_movies(frame_store.movies, skip=movies):
+        movies.setdefault(info["id"], info)
+
+
 def local_movies() -> list[str]:
-    return [movie_id for movie_id in movies if frame_store.is_local(movie_id)]
+    add_downloaded_movies()
+    return [movie_id for movie_id in list(movies) if frame_store.is_local(movie_id)]
 
 
 def make_room(code: str) -> Room:
@@ -68,7 +77,9 @@ def index():
 
 @app.get("/catalog.json")
 def catalog_json():
-    return jsonify([{k: m[k] for k in ("id", "title", "year", "thumb")} for m in catalog])
+    add_downloaded_movies()
+    listed = sorted(list(movies.values()), key=lambda m: (normalize(m["title"]), m["year"]))
+    return jsonify([{k: m[k] for k in ("id", "title", "year", "thumb")} for m in listed])
 
 
 @app.get("/local.json")

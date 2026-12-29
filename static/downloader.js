@@ -60,21 +60,52 @@ addEventListener("hashchange", showPage);
 const cards = new Map();
 let shown = [];
 
-function buildCards() {
-  for (const movie of movies) {
-    const picture = movie.thumb
-      ? el("img", { alt: "", loading: "lazy", src: movie.thumb })
-      : el("span", { className: "blank" });
-    const progress = el("span", { className: "progress", hidden: true });
-    const button = el("button", { type: "button", className: "movie" }, picture,
-      el("span", { className: "label" }, movie.title,
-        el("span", { className: "year", textContent: movie.year }), progress));
-    const tick = el("button", { type: "button", className: "tick", textContent: "✓", ariaLabel: `Select ${name(movie)}` });
-    // Once something is selected, the whole card selects.
-    button.addEventListener("click", () => (selected.size ? toggle(movie.id) : openDialog([movie.id])));
-    tick.addEventListener("click", () => toggle(movie.id));
-    cards.set(movie.id, { card: el("div", {}, button, tick), progress, tick });
+function makeCard(movie) {
+  const picture = movie.thumb
+    ? el("img", { alt: "", loading: "lazy", src: movie.thumb })
+    : el("span", { className: "blank" });
+  const progress = el("span", { className: "progress", hidden: true });
+  const button = el("button", { type: "button", className: "movie" }, picture,
+    el("span", { className: "label" }, movie.title,
+      el("span", { className: "year", textContent: movie.year }), progress));
+  const tick = el("button", { type: "button", className: "tick", textContent: "✓", ariaLabel: `Select ${name(movie)}` });
+  // Once something is selected, the whole card selects.
+  button.addEventListener("click", () => (selected.size ? toggle(movie.id) : openDialog([movie.id])));
+  tick.addEventListener("click", () => toggle(movie.id));
+  cards.set(movie.id, { card: el("div", {}, button, tick), progress, tick });
+}
+
+/** Add movies found on the website to the list, so they work like the others. */
+function addMovies(list) {
+  for (const m of list) {
+    if (byId.has(m.id)) continue;
+    const movie = { ...m, search: `${m.title} ${m.year}` };
+    movies.push(movie);
+    byId.set(movie.id, movie);
+    fuse.add(movie);
+    makeCard(movie);
   }
+}
+
+// --- searching the website, for movies that aren't in the list ----------------
+
+let web = { query: "", ids: [], loading: false, error: "" };
+
+async function searchSite() {
+  const query = $("search").value.trim();
+  if (!query || web.loading) return;
+  web = { query, ids: [], loading: true, error: "" };
+  showMovies();
+  try {
+    const found = await api("/api/search", { query });
+    addMovies(found);
+    if (web.query === query) web.ids = found.map((m) => m.id);
+  } catch (error) {
+    if (web.query === query) web.error = error.message;
+  }
+  if (web.query === query) web.loading = false;
+  showMovies();
+  render();
 }
 
 function toggle(id) {
@@ -88,9 +119,24 @@ function showMovies() {
   if ($("only-saved").checked) shown = shown.filter((m) => isStarted(m.id));
   $("movies").replaceChildren(...shown.map((m) => cards.get(m.id).card));
   $("no-movies").hidden = shown.length > 0;
+  $("no-movies").textContent = query ? "No movies in the list match. Try searching the website." : "No movies to show.";
+
+  // Website results stay while the search box still says what was searched.
+  const searched = query && web.query === query;
+  const listed = new Set(shown.map((m) => m.id));
+  const extra = searched ? web.ids.filter((id) => !listed.has(id)).map((id) => byId.get(id)) : [];
+  $("web-section").hidden = !searched;
+  $("web").replaceChildren(...extra.map((m) => cards.get(m.id).card));
+  $("web-note").textContent = !searched ? ""
+    : web.loading ? "Searching…"
+    : web.error || (extra.length ? "" : web.ids.length ? "Nothing more than the movies above." : "Nothing found.");
+  $("search-site").disabled = !query || (searched && web.loading);
+  shown = [...shown, ...extra];
   $("select-all").disabled = !shown.length;
 }
 $("search").addEventListener("input", showMovies);
+$("search").addEventListener("keydown", (e) => { if (e.key === "Enter") searchSite(); });
+$("search-site").addEventListener("click", searchSite);
 $("only-saved").addEventListener("change", showMovies);
 $("select-all").addEventListener("click", () => { shown.forEach((m) => selected.add(m.id)); render(); });
 $("clear").addEventListener("click", () => { selected.clear(); render(); });
@@ -276,7 +322,7 @@ api("/catalog.json").then((list) => {
   movies = list.map((m) => ({ ...m, search: `${m.title} ${m.year}` }));
   byId = new Map(movies.map((m) => [m.id, m]));
   fuse = new Fuse(movies, { ignoreLocation: true, threshold: 0.35, keys: ["search"] });
-  buildCards();
+  movies.forEach(makeCard);
   showMovies();
   showPage();
   poll();

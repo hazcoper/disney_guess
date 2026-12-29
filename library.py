@@ -5,6 +5,7 @@
     movies/<movie id>/frames/000001.jpg
 """
 
+import difflib
 import html
 import json
 import logging
@@ -12,12 +13,14 @@ import re
 import threading
 import time
 import urllib.error
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from random_frame import FRAME_LINK, fetch, resized
+from build_catalog import build
+from random_frame import FRAME_LINK, SITE, fetch, normalize, resized
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +31,7 @@ PARALLEL = 3
 ATTEMPTS = 3
 MAX_FAILURES_IN_A_ROW = 10
 SAVE_EVERY = 2  # seconds between updates of movie.json while downloading
+SEARCH_RESULTS = 30
 
 
 class Blocked(Exception):
@@ -86,6 +90,41 @@ class Site:
         if not data.startswith(b"\xff\xd8"):
             raise OSError(f"not a JPEG: {url}")
         return data
+
+
+def search_site(site: Site, query: str) -> list[dict]:
+    """Movies of any studio on the site matching the query, best match first."""
+    params = urllib.parse.urlencode({
+        "search": query,
+        "orderby": "relevance",
+        "per_page": SEARCH_RESULTS,
+        "_fields": "title,link,jetpack_featured_media_url",
+    })
+    try:
+        posts = json.loads(site.page(f"{SITE}/wp-json/wp/v2/posts?{params}"))
+    except Missing:
+        return []
+    wanted = normalize(query)
+    return sorted(build(posts, report=log.debug), reverse=True,
+                  key=lambda m: difflib.SequenceMatcher(None, wanted, normalize(m["title"])).ratio())
+
+
+def saved_movies(root: Path, skip=()) -> list[dict]:
+    """The movies in a folder of downloads, as catalog entries, from their movie.json.
+
+    Folders named in `skip` aren't read.
+    """
+    found = []
+    for path in sorted(root.glob("*/movie.json")):
+        if path.parent.name in skip:
+            continue
+        try:
+            data = json.loads(path.read_text())
+            found.append({"id": path.parent.name, "title": data["title"], "year": data["year"],
+                          "link": data["link"], "thumb": data.get("thumb", "")})
+        except (OSError, ValueError, KeyError) as error:
+            log.warning("Can't read %s: %s", path, error)
+    return found
 
 
 def frame_links(page: str) -> list[tuple[str, int]]:
@@ -152,6 +191,7 @@ class Movie:
                 "title": self.info["title"],
                 "year": self.info["year"],
                 "link": self.info["link"],
+                "thumb": self.info.get("thumb", ""),
                 "frame_url": self.pattern,
                 "total_frames": self.total,
                 "every": self.every,
@@ -179,6 +219,10 @@ class Library:
         self.root = root
         self.site = site or Site()
         self.movies = {m["id"]: Movie(root, m) for m in catalog}
+        # Movies found by searching the site, kept once their folder exists.
+        for info in saved_movies(root, skip=self.movies):
+            self.movies[info["id"]] = Movie(root, info)
+        self.found: dict[str, dict] = {}  # search results not downloaded yet
         self.lock = threading.RLock()
         self.wake = threading.Condition(self.lock)
         self.queue: list[str] = []
@@ -189,9 +233,30 @@ class Library:
         threading.Thread(target=self._work, daemon=True).start()
 
     def movie(self, movie_id: str) -> Movie:
-        if movie_id not in self.movies:
-            raise LibraryError("Unknown movie")
-        return self.movies[movie_id]
+        with self.lock:
+            if movie_id not in self.movies and movie_id in self.found:
+                self.movies[movie_id] = Movie(self.root, self.found[movie_id])
+            if movie_id not in self.movies:
+                raise LibraryError("Unknown movie")
+            return self.movies[movie_id]
+
+    def search(self, query: str) -> list[dict]:
+        """Search the whole site, not only the catalog. Results can then be downloaded."""
+        query = query.strip() if isinstance(query, str) else ""
+        if not query:
+            raise LibraryError("Type something to search for")
+        try:
+            results = search_site(self.site, query)
+        except Blocked as error:
+            self.blocked = str(error)
+            raise LibraryError(str(error)) from error
+        except (OSError, ValueError) as error:
+            raise LibraryError(f"Couldn't search the site: {error}") from error
+        with self.lock:
+            for info in results:
+                if info["id"] not in self.movies:
+                    self.found[info["id"]] = info
+        return results
 
     def index(self, movie_id: str) -> Movie:
         """Look up how many frames a movie has, once."""

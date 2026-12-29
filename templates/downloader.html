@@ -25,12 +25,18 @@
   <main id="page-movies" class="page" hidden>
     <div class="tools">
       <input id="search" type="search" placeholder="Search by name or year" aria-label="Search movies" autocomplete="off" spellcheck="false">
+      <button type="button" id="search-site" title="Find movies from any studio, not only Disney">Search website</button>
       <label class="inline"><input type="checkbox" id="only-saved"> Only started</label>
       <button type="button" id="select-all">Select all shown</button>
     </div>
     <p class="note legend"><span class="key some"></span> 1 to 30 frames <span class="key plenty"></span> More than 30 frames</p>
     <div id="movies" class="movies"></div>
     <p id="no-movies" class="note" hidden>No movies to show.</p>
+    <section id="web-section" hidden>
+      <h2>More on animationscreencaps.com</h2>
+      <p id="web-note" class="note" role="status"></p>
+      <div id="web" class="movies"></div>
+    </section>
     <div id="selection" class="selection" hidden>
       <strong id="selected-count"></strong>
       <button type="button" id="clear">Clear</button>

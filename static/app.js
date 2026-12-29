@@ -160,12 +160,14 @@ const available = (id) => !state?.localOnly || !local || local.has(id);
 async function loadLocal() {
   const response = await fetch("/local.json");
   local = new Set(await response.json());
+  if ([...local].some((id) => !byId.has(id))) await loadCatalog();
   filterCards();
   if (state?.phase === "lobby") renderLobby();
 }
 
 function buildCards() {
   for (const movie of movies) {
+    if (cards.has(movie.id)) continue;
     const picture = movie.thumb
       ? el("img", { src: "", alt: "", loading: "lazy" })
       : el("span", { className: "blank" });
@@ -425,7 +427,7 @@ function renderGame() {
     $("guess-input").disabled = true;
     hideOptions();
     const movie = byId.get(state.answer);
-    curtain(`${movie.title} (${movie.year})`, "answer");
+    curtain(movie ? `${movie.title} (${movie.year})` : state.answer, "answer");
     if (!round.solved) setFeedback("Nobody can win them all");
   }
 
@@ -590,15 +592,21 @@ socket.on("state", (next) => {
   }
   const localChanged = next.phase === "lobby"
     && (state?.phase !== "lobby" || state.localOnly !== next.localOnly);
+  // Someone may have picked a movie downloaded since this page loaded.
+  if (state?.phase === "lobby" && next.phase === "loading") loadCatalog();
   state = next;
   render();
   if (localChanged) loadLocal();
 });
 
-fetch("/catalog.json").then((r) => r.json()).then((list) => {
-  movies = list.map((m) => ({ ...m, search: `${m.title} ${m.year}` }));
+/** The catalog grows when the downloader saves movies found by searching the site. */
+async function loadCatalog() {
+  const list = await (await fetch("/catalog.json")).json();
+  movies = list.map((m) => byId.get(m.id) || { ...m, search: `${m.title} ${m.year}` });
   byId = new Map(movies.map((m) => [m.id, m]));
-  fuse = new Fuse(movies, { ignoreLocation: true, threshold: 0.35, keys: ["search"] });
+  if (fuse) fuse.setCollection(movies);
+  else fuse = new Fuse(movies, { ignoreLocation: true, threshold: 0.35, keys: ["search"] });
   buildCards();
   render();
-});
+}
+loadCatalog();

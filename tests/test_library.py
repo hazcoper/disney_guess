@@ -147,3 +147,39 @@ def test_many_at_once(tmp_path):
     lib.start_many(["film-1", "film-2"])  # continue with their own settings
     movies = finish(lib)["movies"]
     assert movies["film-1"]["saved"] == movies["film-2"]["saved"] == 50
+
+
+SHREK_POSTS = [
+    {"title": {"rendered": "Shrek 2 (2004)"}, "link": "https://s/film/", "jetpack_featured_media_url": ""},
+    {"title": {"rendered": "Shrek (2001) [4K]"}, "link": "https://s/shrek-4k/", "jetpack_featured_media_url": ""},
+    {"title": {"rendered": "Shrek (2001)"}, "link": "https://s/shrek/", "jetpack_featured_media_url": ""},
+    {"title": {"rendered": "Some TV episode"}, "link": "https://s/tv/", "jetpack_featured_media_url": ""},
+]
+
+
+def test_search_the_whole_site_then_download(tmp_path):
+    fake = FakeSite(30)
+    asked = []
+
+    def site(url):
+        if "/wp-json/" in url:
+            asked.append(url)
+            return json.dumps(SHREK_POSTS).encode()
+        return fake(url)
+
+    lib = Library(tmp_path, [INFO], Site(site, per_second=5000, retry_wait=0))
+    found = lib.search("shrek")
+    assert "categories" not in asked[0]  # every studio, not only Disney
+    assert [m["id"] for m in found] == ["shrek-2001", "shrek-2-2004"]  # best match first, no TV
+    assert found[0]["link"] == "https://s/shrek-4k/"  # 4K wins
+    with pytest.raises(LibraryError):
+        lib.search("  ")
+
+    lib.start("shrek-2-2004", 10, 1280)
+    finish(lib)
+    data = json.loads((tmp_path / "shrek-2-2004" / "movie.json").read_text())
+    assert (data["title"], data["year"], len(data["downloaded"])) == ("Shrek 2", 2004, 3)
+
+    lib = Library(tmp_path, [INFO], Site(site, per_second=5000, retry_wait=0))  # as after a restart
+    assert lib.status()["movies"]["shrek-2-2004"]["saved"] == 3
+    assert "shrek-2001" not in lib.movies  # only searched, never downloaded

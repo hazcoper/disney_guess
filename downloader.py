@@ -9,6 +9,7 @@ from pathlib import Path
 from flask import Flask, abort, jsonify, render_template, request, send_file
 
 from library import TYPICAL_PER_SECOND, WIDTHS, Library, LibraryError
+from random_frame import normalize
 
 ROOT = Path(__file__).parent
 
@@ -28,13 +29,16 @@ def create_app(library: Library) -> Flask:
             "folder": str(library.root),
         })
 
+    def entry(info: dict) -> dict:
+        movie = library.movies.get(info["id"])
+        local = movie and movie.thumbnail.exists()
+        return {**{k: info[k] for k in ("id", "title", "year", "thumb")},
+                **({"thumb": f"/thumbnail/{info['id']}"} if local else {})}
+
     @app.get("/catalog.json")
     def catalog():
-        return jsonify([
-            {**{k: m.info[k] for k in ("id", "title", "year", "thumb")},
-             **({"thumb": f"/thumbnail/{m.info['id']}"} if m.thumbnail.exists() else {})}
-            for m in library.movies.values()
-        ])
+        movies = sorted(list(library.movies.values()), key=lambda m: (normalize(m.info["title"]), m.info["year"]))
+        return jsonify([entry(m.info) for m in movies])
 
     @app.get("/thumbnail/<movie_id>")
     def thumbnail(movie_id):
@@ -46,6 +50,10 @@ def create_app(library: Library) -> Flask:
         return jsonify(library.status())
 
     # These need a JSON body, which other websites can't send here.
+    @app.post("/api/search")
+    def search():
+        return jsonify([entry(info) for info in library.search(request.get_json().get("query"))])
+
     @app.post("/api/download")
     def download_many():
         data = request.get_json()
