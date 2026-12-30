@@ -79,13 +79,17 @@ details form { margin-top: .75rem; }
 .chosen { display: flex; flex-wrap: wrap; gap: .4rem; }
 .chosen button { padding: .25em .7em; font-size: .85rem; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .movies { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .9rem; }
-.movie { display: block; text-align: left; padding: 0; overflow: hidden; background: var(--panel); border: 2px solid transparent; white-space: normal; font-weight: 500; }
+.movie { position: relative; display: block; text-align: left; padding: 0; overflow: hidden; background: var(--panel); border: 2px solid transparent; white-space: normal; font-weight: 500; }
 .movie img, .movie .blank { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; background: var(--raised); }
 .movie .label { display: block; padding: .5rem .65rem .6rem; line-height: 1.25; font-size: .92rem; }
 .movie .year { display: block; color: var(--muted); font-size: .85rem; }
 .movie:hover:not(:disabled) { border-color: var(--line); }
 .movie[aria-pressed=true], .movie[aria-pressed=true]:hover:not(:disabled) { border-color: var(--accent); }
 .movie[aria-pressed=true] .label::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+.movie.taken { cursor: not-allowed; }
+.movie.taken img, .movie.taken .blank, .movie.taken .label { opacity: .45; }
+.movie .picker { position: absolute; top: .35rem; left: .35rem; z-index: 1; font-size: 1.5rem; line-height: 1;
+  padding: .25rem; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 4px rgb(0 0 0 / .5); }
 
 /* Loading */
 #loading { height: 100vh; height: 100dvh; max-width: 900px; margin: 0 auto; padding: 1.25rem; display: flex; flex-direction: column; gap: .9rem; }

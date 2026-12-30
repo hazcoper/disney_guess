@@ -32,7 +32,10 @@ def wait_for(room, phase, timeout=3):
         time.sleep(0.002)
 
 
-def two_ready(room, a=("m1",), b=("m1",)):
+def two_ready(room, a=("m1",), b=("m2",), rounds=1):
+    """Each player picks different movies: a movie can only be picked once."""
+    if rounds:
+        room.settings["rounds"] = rounds
     ann, bob = room.join("Ann", CHARACTERS[0]), room.join("Bob", CHARACTERS[1])
     room.set_picks(ann, list(a))
     room.set_picks(bob, list(b))
@@ -100,7 +103,7 @@ def test_changing_settings():
         room.set_ready(ann, True)
     room.set_picks(ann, ["m1", "m2"])
     room.set_ready(ann, True)
-    room.set_picks(bob, ["m1"])
+    room.set_picks(bob, ["m3"])
     with pytest.raises(GameError):
         room.set_ready(bob, True)
 
@@ -137,24 +140,26 @@ def test_picks_and_answer_stay_secret():
     ann_view = next(p for p in state["players"] if p["id"] == ann.id)
     assert ann_view["picks"] == 1
     assert "answer" not in state and ann.token not in str(state)
+    answer = room.answer
     wait_for(room, "reveal")
-    assert room.state_for(bob)["answer"] == "m1"
+    assert room.state_for(bob)["answer"] == answer in ("m1", "m2")
 
 
 def test_full_round_scoring():
     room = make_room(cooldown=0.05)
     ann, bob = two_ready(room)
     wait_for(room, "round")
-    frame = room.frame_token
-    assert room.guess(ann, "m2", frame, 0.1) == {"correct": False}
+    frame, right = room.frame_token, room.answer
+    wrong = "m2" if right == "m1" else "m1"
+    assert room.guess(ann, wrong, frame, 0.1) == {"correct": False}
     with pytest.raises(GameError):
-        room.guess(ann, "m1", frame, 0.1)  # still cooling down
-    assert room.guess(bob, "m1", frame, 0.3) == {
+        room.guess(ann, right, frame, 0.1)  # still cooling down
+    assert room.guess(bob, right, frame, 0.3) == {
         "correct": True, "time": 0.3, "points": 550, "first": True}
     time.sleep(0.06)
-    assert room.guess(ann, "m1", frame, 0.06)["correct"]
+    assert room.guess(ann, right, frame, 0.06)["correct"]
     with pytest.raises(GameError):
-        room.guess(ann, "m1", frame, 0.06)
+        room.guess(ann, right, frame, 0.06)
     wait_for(room, "finished", 0.4)  # ended early: everyone was correct
     assert ann.score > bob.score == 550
 
@@ -164,7 +169,7 @@ def test_impossible_time_is_raised():
     ann, _ = two_ready(room)
     wait_for(room, "round")
     time.sleep(0.25)
-    assert room.guess(ann, "m1", room.frame_token, 0)["time"] >= 0.19
+    assert room.guess(ann, room.answer, room.frame_token, 0)["time"] >= 0.19
     
 
 def test_round_times_out_and_leaver_is_not_waited_for():
@@ -175,7 +180,7 @@ def test_round_times_out_and_leaver_is_not_waited_for():
     room = make_room(round=5)
     ann, bob = two_ready(room)
     wait_for(room, "round")
-    room.guess(ann, "m1", room.frame_token, 0.1)
+    room.guess(ann, room.answer, room.frame_token, 0.1)
     room.set_connected(bob, False)
     room.settle()
     wait_for(room, "finished", 1)
@@ -186,7 +191,7 @@ def test_all_frames_load_before_round_one():
     def prepare(movie, local_only):
         return futures.setdefault(movie["id"], Future())
     room = make_room(prepare)
-    ann, _ = two_ready(room, ("m1", "m2"), ("m3",))
+    ann, _ = two_ready(room, ("m1", "m2"), ("m3",), rounds=None)
     wait_for(room, "loading")
     while len(futures) < 3:
         time.sleep(0.002)
@@ -234,3 +239,19 @@ def test_catalog_merges_4k():
     assert [(m["id"], m["link"]) for m in movies] == [
         ("aladdin-1992", "a92"), ("aladdin-2019", "a19"), ("tarzan-1999", "4k")]
     assert movies[2]["thumb"] == "http://x/t.jpg"
+
+
+def test_a_movie_can_be_picked_once():
+    room = make_room()
+    ann, bob = room.join("Ann", ""), room.join("Bob", "")
+    room.set_picks(ann, ["m1", "m2"])
+    assert room.state_for(bob)["pickedBy"] == {"m1": ann.id, "m2": ann.id}
+    with pytest.raises(GameError):
+        room.set_picks(bob, ["m3", "m1"])
+    assert bob.picks == []
+    room.set_picks(bob, ["m3"])
+    room.set_picks(ann, ["m1", "m2", "m4"])  # keeping your own picks is fine
+    room.set_picks(ann, ["m2"])  # removing frees them for others
+    room.set_picks(bob, ["m3", "m1"])
+    room.leave(bob)
+    room.set_picks(ann, ["m2", "m3"])  # leaving frees them too

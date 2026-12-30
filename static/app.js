@@ -192,8 +192,15 @@ function filterCards() {
 }
 $("pick-search").addEventListener("input", filterCards);
 
+/** The player who picked a movie. Our own picks are ahead of the server while clicking. */
+function picker(id) {
+  const by = picks.includes(id) ? state.you.id : state?.pickedBy[id];
+  return by === state.you.id && !picks.includes(id) ? null : state.players.find((p) => p.id === by);
+}
+const isTaken = (id) => Boolean(picker(id)) && !picks.includes(id);
+
 async function togglePick(id) {
-  if (state?.you.ready) return;
+  if (state?.you.ready || isTaken(id)) return;
   lobbyError = "";
   if (picks.includes(id)) picks = picks.filter((p) => p !== id);
   else if (picks.length < state.settings.maxPicks) picks = [...picks, id];
@@ -205,6 +212,8 @@ async function togglePick(id) {
 async function lobbyAction(name, data) {
   const result = await send(name, data);
   lobbyError = result.error || "";
+  // Someone may have picked the same movie a moment earlier: go back to what the server has.
+  if (result.error && name === "picks" && state?.phase === "lobby") picks = state.you.picks;
   if (state?.phase === "lobby") renderLobby();
 }
 
@@ -219,8 +228,14 @@ function renderPicks() {
     return chip;
   }));
   for (const [id, card] of cards) {
+    const taken = isTaken(id);
     card.setAttribute("aria-pressed", picks.includes(id));
-    card.disabled = state.you.ready;
+    const by = picker(id);
+    card.classList.toggle("taken", taken);
+    card.title = by ? `Picked by ${by.id === state.you.id ? "you" : by.name}` : "";
+    card.querySelector(".picker")?.remove();
+    if (by) card.prepend(el("span", { className: "picker", textContent: by.character, "aria-hidden": "true" }));
+    card.disabled = state.you.ready || taken;
   }
   $("lobby-note").textContent = lobbyError || lobbyHint();
   $("lobby-note").classList.toggle("error", Boolean(lobbyError));
@@ -240,7 +255,7 @@ function lobbyHint() {
   const waiting = here.filter((p) => !p.ready).length;
   if (here.length < 2) return "Share the room code. The game starts when everyone is ready.";
   if (state.you.ready) return `Waiting for ${count(waiting, "more player")} to be ready.`;
-  return "The game starts when everyone is ready. Others can't see what you picked.";
+  return "The game starts when everyone is ready. Each movie can be picked by one player.";
 }
 
 function renderLobby() {

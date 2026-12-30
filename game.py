@@ -221,8 +221,14 @@ class Room:
                 raise GameError(f"You can pick up to {most} movies")
             if self.local_only and any(m not in player.picks and not self.is_local(m) for m in picks):
                 raise GameError("That movie has no saved frames")
+            if any(m not in player.picks for m in picks) and set(picks) & self._taken_by_others(player):
+                raise GameError("Someone else already picked that movie")
             player.picks = picks
             self._changed()
+
+    def _taken_by_others(self, player: Player) -> set[str]:
+        """Each movie can be picked by one player only."""
+        return {m for p in self.players.values() if p is not player for m in p.picks}
 
     def set_ready(self, player: Player, ready: bool) -> None:
         with self.lock:
@@ -459,6 +465,9 @@ class Room:
                     for p in self.players.values()
                 ],
                 "you": {"id": me.id, "picks": me.picks, "ready": me.ready},
+                # Who picked each movie, so nobody picks it again.
+                "pickedBy": {m: p.id for p in self.players.values() for m in p.picks}
+                if self.phase == "lobby" else {},
             }
             if self.phase == "loading":
                 state["loaded"] = self.loaded
