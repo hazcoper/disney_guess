@@ -21,8 +21,7 @@ card has 1 to 30 frames saved, a green one more than 30.
 
 The list holds the Disney movies. For any other movie on animationscreencaps.com
 (DreamWorks, Ghibli, Illumination…), type its name and press Enter or **Search
-website**. Once you download one, it stays in the downloader's list and the game
-offers it too, from its `movie.json`.
+website**. Once you download one, it stays in the downloader's list.
 
 Use `--folder` to save somewhere other than `movies/`. Other devices on your
 network can open the page too, at this computer's address; `--host 127.0.0.1`
@@ -37,8 +36,8 @@ movies/hercules-1997/frames/000001.jpg
   downloaded again.
 - **If the site refuses** or shows a robot check, all downloads stop.
 
-The game looks here first (or in `MOVIES_DIR`), then among frames kept from
-earlier games, then on the website. New movies are picked up without a restart.
+The game offers exactly the movies saved here (or in `MOVIES_DIR`) that have
+frames, and never uses the website. New movies are picked up without a restart.
 
 ## Host it with Komodo
 Create a Stack with these settings, then deploy it:

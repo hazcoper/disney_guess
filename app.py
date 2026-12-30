@@ -26,8 +26,9 @@ log = logging.getLogger(__name__)
 app = Flask(__name__)
 socketio = SocketIO(app, async_mode="threading")
 
-catalog = json.loads((ROOT / "data" / "catalog.json").read_text())
-movies = {m["id"]: m for m in catalog}
+# Only for thumbnails of movies downloaded before movie.json kept one.
+catalog = {m["id"]: m for m in json.loads((ROOT / "data" / "catalog.json").read_text())}
+movies: dict[str, dict] = {}  # every movie seen in the downloads folder, by id
 frame_store = FrameStore(
     movies=Path(os.environ.get("MOVIES_DIR") or ROOT / "movies"),
     cache=ROOT / "data" / "frames",
@@ -44,24 +45,28 @@ def broadcast(room: Room) -> None:
         socketio.emit("state", room.state_for(player), to=sid)
 
 
-def add_downloaded_movies() -> None:
-    """Movies the downloader found by searching the site aren't in the catalog: add them."""
+def folder_movies() -> list[dict]:
+    """The game offers exactly the movies in the downloads folder that have frames.
+
+    Read again on every call, so new downloads appear without a restart.
+    """
     for info in saved_movies(frame_store.movies, skip=movies):
+        folder = frame_store.movies / info["id"]
+        info["thumb"] = (f"/thumbnail/{info['id']}" if (folder / "thumbnail.jpg").exists()
+                         else info["thumb"] or catalog.get(info["id"], {}).get("thumb", ""))
         movies.setdefault(info["id"], info)
+    here = [m for m in list(movies.values())
+            if next((frame_store.movies / m["id"] / "frames").glob("*.jpg"), None)]
+    return sorted(here, key=lambda m: (normalize(m["title"]), m["year"]))
 
 
 def local_movies() -> list[str]:
-    add_downloaded_movies()
-    return [movie_id for movie_id in list(movies) if frame_store.is_local(movie_id)]
+    return [m["id"] for m in folder_movies()]
 
 
 def make_room(code: str) -> Room:
-    return Room(
-        code, movies, frame_store.prepare, broadcast,
-        is_local=frame_store.is_local,
-        # Start with local movies if the downloader's folder has any.
-        local_only=any(frame_store.movies.glob("*/frames/*.jpg")),
-    )
+    # Only movies with saved frames, never the website.
+    return Room(code, movies, frame_store.prepare, broadcast, is_local=frame_store.is_local, local_only=True)
 
 
 rooms = Rooms(make_room)
@@ -77,9 +82,18 @@ def index():
 
 @app.get("/catalog.json")
 def catalog_json():
-    add_downloaded_movies()
-    listed = sorted(list(movies.values()), key=lambda m: (normalize(m["title"]), m["year"]))
-    return jsonify([{k: m[k] for k in ("id", "title", "year", "thumb")} for m in listed])
+    """Changes as movies are downloaded, so never cached."""
+    response = jsonify([{k: m[k] for k in ("id", "title", "year", "thumb")} for m in folder_movies()])
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.get("/thumbnail/<movie_id>")
+def thumbnail(movie_id: str):
+    path = frame_store.movies / movie_id / "thumbnail.jpg"
+    if movie_id not in movies or not path.exists():
+        abort(404)
+    return send_file(path.resolve(), max_age=86400)
 
 
 @app.get("/local.json")
@@ -197,12 +211,6 @@ def on_ready(data):
 def on_settings(data):
     room, player = seated()
     room.change_settings(player, clean_settings(data))
-
-
-@event("local_only")
-def on_local_only(data):
-    room, player = seated()
-    room.set_local_only(player, bool(data.get("localOnly")))
 
 
 @event("start_solo")

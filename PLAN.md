@@ -13,21 +13,23 @@ movies, and everyone races to name the movie from a single frame.
 - **HTTPS:** a proxy such as Caddy in front of Flask, or a host with built-in
   HTTPS and WebSocket support.
 - **Data:** animationscreencaps.com, through its WordPress API.
-  `data/catalog.json` holds the movies. Frames come from `movies/` (filled by
-  `downloader.py`), then the cache in `data/frames/`, then the website.
+  The game offers exactly the movies in `movies/` (filled by `downloader.py`)
+  that have frames, read from each `movie.json`. `data/catalog.json` lists the
+  Disney movies for the downloader.
 
 ## Game flow
 1. **Join:** enter a room code, or create a room and choose its settings; pick a name and character
    (both can be changed in the lobby).
 2. **Lobby:** pick movies (1-10 unless the host changed it) from a searchable list with name, year and
-   thumbnail, then press Ready. Other players only see how many you picked.
+   thumbnail, then press Ready. Each movie can be picked by one player only: its card shows
+   the picker's character, so everyone sees who chose what. Leaving the room frees your picks.
 3. **Start:** automatic once everyone (2+ players) is ready. The host can start
-   alone. Duplicate picks are merged, rounds are drawn evenly from each
+   alone. Rounds are drawn evenly from each
    player's picks and shuffled. The server then gets every frame for the game
    while players see the progress and a popcorn-catching mini game (just for fun,
    no points). Movies whose frame fails to load are left out.
 4. **Round:** browsers preload the frame, a 3-2-1 countdown runs, the frame
-   appears. Players search the full catalog, with unlimited guesses. The corner
+   appears. Players search all the game's movies, with unlimited guesses. The corner
    shows each player as guessing or correct. The screen edges flash red or green
    with a sound for each guess, and the first correct player gets fireworks.
 5. **End of round:** everyone is correct or time runs out; the answer and

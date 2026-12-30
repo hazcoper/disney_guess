@@ -52,8 +52,9 @@
       <div class="rules">
         <h2>Game settings</h2>
         <ul id="rules"></ul>
-        <label class="switch"><input id="local-only" type="checkbox" role="switch"> Local movies only</label>
-        <p id="local-note" class="note small"></p>
+        <!-- Hidden for now: the game offers only the movies in the downloads folder. -->
+        <label class="switch" hidden><input id="local-only" type="checkbox" role="switch"> Local movies only</label>
+        <p id="local-note" class="note small" hidden></p>
         <button id="edit-settings" type="button">Change settings</button>
       </div>
       <button id="leave" type="button" class="quiet">Leave room</button>
