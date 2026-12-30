@@ -4,6 +4,7 @@
 import argparse
 import json
 import logging
+import socket
 from pathlib import Path
 
 from flask import Flask, abort, jsonify, render_template, request, send_file
@@ -82,6 +83,16 @@ def create_app(library: Library) -> Flask:
     return app
 
 
+def network_address() -> str:
+    """This computer's address on the local network, for opening the page from a phone."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("192.0.2.1", 80))  # sends nothing; only picks the outgoing interface
+            return probe.getsockname()[0]
+        except OSError:
+            return socket.gethostname()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--folder", type=Path, default=ROOT / "movies", help="where to save the movies")
@@ -92,5 +103,8 @@ if __name__ == "__main__":
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
     catalog = json.loads((ROOT / "data" / "catalog.json").read_text())
     app = create_app(Library(args.folder.expanduser().resolve(), catalog))
-    print(f"Open http://localhost:{args.port} (saving to {args.folder})")
+    print(f"Saving to {args.folder}")
+    print(f"Open http://localhost:{args.port}")
+    if args.host == "0.0.0.0":
+        print(f"From other devices: http://{network_address()}:{args.port}")
     app.run(host=args.host, port=args.port, threaded=True)
